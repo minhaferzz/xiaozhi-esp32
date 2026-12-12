@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Showing it hears you</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#f6f6f4;color:#222;margin:24px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}p.sub{color:#666;margin:0 0 16px;font-size:14px}
+.ctl{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;font-size:14px}.ctl span{color:#666}
+button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}button.on{border-color:#1a73e8;color:#1a73e8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #e3e3e0;border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.card.rec{border:2px solid #1a73e8}.badge{align-self:flex-start;background:#e8f0fe;color:#1a73e8;font-size:12px;padding:2px 10px;border-radius:8px}
+canvas{width:200px;height:200px}.n{font-weight:600;font-size:15px;margin:0}.d{font-size:13px;color:#666;text-align:center;margin:0}
+</style></head><body>
+<h1>Showing that it hears <em>you</em></h1>
+<p class="sub">Each reacts only to your voice (simulated). Toggle "You are" to see the difference between silence and speech.</p>
+<div class="ctl"><span>You are</span><button id="t">Talking</button><button id="q">Quiet</button></div>
+<div class="ctl" id="cols"><span>Your voice colour</span></div>
+<div class="grid" id="g"></div>
+<script>
+(function(){
+var talking=true;function $(i){return document.getElementById(i)}
+function sel(){$('t').className=talking?'on':'';$('q').className=talking?'':'on'}
+$('t').onclick=function(){talking=true;sel()};$('q').onclick=function(){talking=false;sel()};sel();
+var COLS=[['Warm orange',[255,150,60]],['Soft white',[235,240,245]],['Pink',[255,110,175]],['Lavender',[170,140,255]],['Mint',[120,255,170]],['Gold',[255,214,80]],['Same cyan',[70,232,255]]];
+var vc=COLS[0][1];
+COLS.forEach(function(cl,i){var b=document.createElement('button');b.innerHTML='<span style="display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;background:rgb('+cl[1].join(',')+')"></span>'+cl[0];
+b.onclick=function(){vc=cl[1];[].forEach.call($('cols').querySelectorAll('button'),function(x){x.className=''});b.className='on'};if(!i)b.className='on';$('cols').appendChild(b)});
+function vcol(){return 'rgb('+vc.join(',')+')'}
+var ST=[{id:'waves',n:'A: Sound coming in',d:'Arcs drift in from the sides toward the eyes as you speak',rec:1},
+{id:'nod',n:'B: Listening nods',d:'No extra shapes: the eyes lean in and nod along to your words'},
+{id:'ears',n:'C: Hearing marks',d:'Small curved marks beside the eyes pulse with your voice'}];
+var S=400,s=S/466,CY='rgb(70,232,255)';
+var cards=ST.map(function(st){var d=document.createElement('div');d.className='card'+(st.rec?' rec':'');
+d.innerHTML=(st.rec?'<span class="badge">Recommended</span>':'')+'<canvas width="'+S+'" height="'+S+'"></canvas><p class="n">'+st.n+'</p><p class="d">'+st.d+'</p>';
+$('g').appendChild(d);return {st:st,c:d.querySelector('canvas').getContext('2d'),waves:[],nod:0,last:0}});
+var env=0,target=0,nextSyl=0,sylEnd=0,blinkAt=2500,lastSpawn=0;
+function speech(now){if(!talking){target=0}else if(now>nextSyl){var p=Math.random()<.2;sylEnd=now+(p?400+Math.random()*400:110+Math.random()*170);target=p?0:.35+Math.random()*.65;nextSyl=sylEnd}else if(now>sylEnd-40)target*=.6;env+=(target-env)*(target>env?.55:.28)}
+function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function frame(now){speech(now);var t=now/1000;
+var blink=1;if(now>blinkAt+170)blinkAt=now+2400+Math.random()*3500;if(now>blinkAt)blink=1-Math.sin((now-blinkAt)/170*Math.PI)*.93;
+cards.forEach(function(k){var c=k.c;c.clearRect(0,0,S,S);c.save();c.beginPath();c.arc(S/2,S/2,S/2,0,7);c.fillStyle='#000';c.fill();c.clip();
+var dy=0,sc=1.07;if(k.st.id==='nod'){k.nod+=(env-k.nod)*.35;dy=k.nod*14;sc=1.07+k.nod*.03}
+c.fillStyle=CY;[-1,1].forEach(function(sd){var w=120*s*sc,h=Math.max(150*s*sc*blink*(k.st.id==='nod'?1-k.nod*.12:1),6*s),ex=S/2+sd*92*s,ey=S/2+(-6+dy)*s;rr(c,ex-w/2,ey-h/2,w,h,.45*Math.min(w,h));c.fill()});
+if(k.st.id==='waves'){if(env>.12&&now-k.last>170){k.waves.push({b:now,a:env});k.last=now}
+k.waves=k.waves.filter(function(w){return now-w.b<900});
+k.waves.forEach(function(w){var p=(now-w.b)/900;[-1,1].forEach(function(sd){
+/* wavefront from a source just past the rim, growing inward toward the eyes */
+var cx=S/2+sd*262*s,r=(20+52*p)*s,mid=sd<0?0:Math.PI,span=.75;
+var lw=(3+6*Math.min(1,.4+w.a))*s*Math.min(1,(1-p)*1.8);if(lw<.6)return;
+c.beginPath();c.arc(cx,S/2-6*s,r,mid-span*(1-.3*p),mid+span*(1-.3*p));c.lineWidth=lw;c.lineCap='round';c.strokeStyle=vcol();c.stroke()})})}
+if(k.st.id==='ears'){[-1,1].forEach(function(sd){for(var i=0;i<2;i++){var a=Math.min(1,.25+env*1.3)*(i?.6:1);var r=(26+i*18+env*6)*s;c.beginPath();c.arc(S/2+sd*172*s,S/2-6*s,r,sd<0?Math.PI-.7:-.7,sd<0?Math.PI+.7:.7);c.lineWidth=(2+6*a)*s;c.lineCap='round';c.strokeStyle=vcol();c.stroke()}})}
+c.restore()});
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+})();
+</script></body></html>

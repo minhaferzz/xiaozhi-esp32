@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Listening head tilt</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#f6f6f4;color:#222;margin:24px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}p.sub{color:#666;margin:0 0 16px;font-size:14px;max-width:760px}
+.ctl{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:14px}.ctl span{color:#666;min-width:60px}
+button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}button.on{border-color:#1a73e8;color:#1a73e8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #e3e3e0;border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.card.rec{border:2px solid #1a73e8}.badge{align-self:flex-start;background:#e8f0fe;color:#1a73e8;font-size:12px;padding:2px 10px;border-radius:8px}
+canvas{width:220px;height:220px}.n{font-weight:600;font-size:15px;margin:0}.d{font-size:13px;color:#666;text-align:center;margin:0}
+</style></head><body>
+<h1>Making the listening head tilt read as a tilt</h1>
+<p class="sub">Each face goes from idle into listening and back every few seconds. The first is what's on the robot now.</p>
+<div class="ctl"><span>State</span><button id="a">Auto</button><button id="i">Idle</button><button id="l">Listening</button></div>
+<div class="grid" id="g"></div>
+<script>
+(function(){
+function $(x){return document.getElementById(x)}
+var mode='auto';function sel(){['a','i','l'].forEach(function(k){$(k).className=(mode=={a:'auto',i:'idle',l:'listen'}[k])?'on':''})}
+$('a').onclick=function(){mode='auto';sel()};$('i').onclick=function(){mode='idle';sel()};$('l').onclick=function(){mode='listen';sel()};sel();
+var ST=[{off:16,rot:0,big:.04,n:'Now on the robot',d:'Eyes stay upright, one sits 16 px higher, one is a bit bigger'},
+{off:34,rot:0,big:0,n:'A: Bigger offset',d:'Eyes stay upright, one sits 34 px higher (like a 20° tilt), same size'},
+{off:24,rot:14,big:0,n:'B: Eyes rotate too',d:'The whole face turns 14°, eyes lean with it',rec:1}];
+var S=440,s=S/466;
+var cards=ST.map(function(st){var d=document.createElement('div');d.className='card'+(st.rec?' rec':'');
+d.innerHTML=(st.rec?'<span class="badge">Recommended</span>':'')+'<canvas width="'+S+'" height="'+S+'"></canvas><p class="n">'+st.n+'</p><p class="d">'+st.d+'</p>';
+$('g').appendChild(d);return {st:st,c:d.querySelector('canvas').getContext('2d'),k:0}});
+function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+var blinkAt=2500;
+function frame(now){var on=mode=='listen'||(mode=='auto'&&Math.floor(now/3500)%2==1);
+var blink=1;if(now>blinkAt+170)blinkAt=now+2400+Math.random()*3500;if(now>blinkAt)blink=1-Math.sin((now-blinkAt)/170*Math.PI)*.93;
+cards.forEach(function(k){var c=k.c,R=S/2,st=k.st;k.k+=((on?1:0)-k.k)*.12;
+c.clearRect(0,0,S,S);c.save();c.beginPath();c.arc(R,R,R,0,7);c.fillStyle='#000';c.fill();c.clip();
+c.fillStyle='rgb(70,232,255)';var sc=1+.07*k.k;
+[-1,1].forEach(function(sd){var w=120*s*sc*(1+sd*st.big*k.k),h=Math.max(150*s*sc*blink*(1+sd*st.big*k.k),6*s);
+ var ex=R+sd*92*s,ey=R+(-6-4*k.k)*s-sd*st.off*s*k.k;
+ c.save();c.translate(ex,ey);c.rotate(-st.rot*k.k*Math.PI/180);rr(c,-w/2,-h/2,w,h,.45*Math.min(w,h));c.fill();c.restore()});
+c.restore()});requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+})();
+</script></body></html>

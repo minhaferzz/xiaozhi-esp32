@@ -54,4 +54,7 @@
 
 #define DISPLAY_BACKLIGHT_PIN GPIO_NUM_NC
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
+
+// 1 = fullscreen animated vector eyes (vector_face.cc); 0 = stock emoji + subtitle UI
+#define BOARD_USE_VECTOR_FACE 1
 #endif // _BOARD_CONFIG_H_

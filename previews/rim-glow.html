@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Rim glow for your voice</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#f6f6f4;color:#222;margin:24px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}p.sub{color:#666;margin:0 0 16px;font-size:14px;max-width:760px}
+.ctl{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;font-size:14px}.ctl span{color:#666;min-width:120px}
+button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}button.on{border-color:#1a73e8;color:#1a73e8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:8px}
+.card{background:#fff;border:1px solid #e3e3e0;border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.card.rec{border:2px solid #1a73e8}.badge{align-self:flex-start;background:#e8f0fe;color:#1a73e8;font-size:12px;padding:2px 10px;border-radius:8px}
+canvas{width:220px;height:220px}.n{font-weight:600;font-size:15px;margin:0}.d{font-size:13px;color:#666;text-align:center;margin:0}
+</style></head><body>
+<h1>Rim glow for your voice</h1>
+<p class="sub">The rim lights up only while you are speaking and follows your loudness. The robot's own eyes stay cyan. Toggle "You are" to compare.</p>
+<div class="ctl"><span>You are</span><button id="t">Talking</button><button id="q">Quiet</button></div>
+<div class="ctl" id="cols"><span>Glow colour</span></div>
+<div class="grid" id="g"></div>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+var talking=true;function sel(){$('t').className=talking?'on':'';$('q').className=talking?'':'on'}
+$('t').onclick=function(){talking=true;sel()};$('q').onclick=function(){talking=false;sel()};sel();
+var COLS=[['Warm orange',[255,150,60]],['Soft white',[235,240,245]],['Pink',[255,110,175]],['Lavender',[170,140,255]],['Gold',[255,214,80]],['Same cyan',[70,232,255]]];
+var vc=COLS[0][1];
+COLS.forEach(function(cl,i){var b=document.createElement('button');b.innerHTML='<span style="display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;background:rgb('+cl[1].join(',')+')"></span>'+cl[0];
+b.onclick=function(){vc=cl[1];[].forEach.call($('cols').querySelectorAll('button'),function(x){x.className=''});b.className='on'};if(!i)b.className='on';$('cols').appendChild(b)});
+var ST=[{id:'bands',n:'A: Banded soft glow',d:'A few thin solid bands, thinner toward the inside. Reads as a glow, stays clean on AMOLED',rec:1},
+{id:'soft',n:'B: True soft glow',d:'Smooth fade into black. Prettiest here, but the faint edge may tint or band on the device'},
+{id:'line',n:'C: Thin rim line',d:'One solid line along the rim that thickens with your voice. Crispest'}];
+var S=440,s=S/466;
+var cards=ST.map(function(st){var d=document.createElement('div');d.className='card'+(st.rec?' rec':'');
+d.innerHTML=(st.rec?'<span class="badge">Recommended</span>':'')+'<canvas width="'+S+'" height="'+S+'"></canvas><p class="n">'+st.n+'</p><p class="d">'+st.d+'</p>';
+$('g').appendChild(d);return {st:st,c:d.querySelector('canvas').getContext('2d'),lvl:0}});
+var env=0,target=0,nextSyl=0,sylEnd=0,blinkAt=2500;
+function speech(now){if(!talking){target=0}else if(now>nextSyl){var p=Math.random()<.2;sylEnd=now+(p?400+Math.random()*400:110+Math.random()*170);target=p?0:.35+Math.random()*.65;nextSyl=sylEnd}else if(now>sylEnd-40)target*=.6;env+=(target-env)*(target>env?.55:.28)}
+function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function frame(now){speech(now);
+var blink=1;if(now>blinkAt+170)blinkAt=now+2400+Math.random()*3500;if(now>blinkAt)blink=1-Math.sin((now-blinkAt)/170*Math.PI)*.93;
+cards.forEach(function(k){var c=k.c;k.lvl+=(env-k.lvl)*.3;var L=k.lvl,R=S/2,col='rgb('+vc.join(',')+')';
+c.clearRect(0,0,S,S);c.save();c.beginPath();c.arc(R,R,R,0,7);c.fillStyle='#000';c.fill();c.clip();
+if(L>.02){
+if(k.st.id==='soft'){var w=(10+34*L)*s;var gr=c.createRadialGradient(R,R,R-w,R,R,R);gr.addColorStop(0,'rgba('+vc.join(',')+',0)');gr.addColorStop(1,'rgba('+vc.join(',')+','+(0.35+0.6*L).toFixed(2)+')');c.fillStyle=gr;c.beginPath();c.arc(R,R,R,0,7);c.arc(R,R,R-w,0,7,true);c.fill()}
+if(k.st.id==='bands'){var widths=[6,3.5,2],gaps=[0,5,5];var r=R;for(var i=0;i<3;i++){var show=L>i*.25+.02;if(!show)break;r-=gaps[i]*s*(.6+L);var lw=widths[i]*s*(.5+L);c.beginPath();c.arc(R,R,r-lw/2,0,7);c.lineWidth=lw;c.strokeStyle=col;c.stroke();r-=lw}}
+if(k.st.id==='line'){var lw=(2+8*L)*s;c.beginPath();c.arc(R,R,R-lw/2,0,7);c.lineWidth=lw;c.strokeStyle=col;c.stroke()}
+}
+c.fillStyle='rgb(70,232,255)';[-1,1].forEach(function(sd){var w=120*s*1.07,h=Math.max(150*s*1.07*blink,6*s),ex=R+sd*92*s,ey=R-6*s;rr(c,ex-w/2,ey-h/2,w,h,.45*Math.min(w,h));c.fill()});
+c.restore()});requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+})();
+</script></body></html>
