@@ -20,6 +20,7 @@
 #include "esp_io_expander_tca9554.h"
 #include "settings.h"
 #include "vector_face.h"
+#include "speaker_test.h"
 
 #include <algorithm>
 #include <cmath>
@@ -591,6 +592,13 @@ private:
             app.ToggleChatState();
         });
 
+        // Hold BOOT while the robot is idle: play the speaker test (speaker_test.h).
+        boot_button_.OnLongPress([this]() {
+            if (Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
+                SpeakerTest::Start(GetAudioCodec());
+            }
+        });
+
 #if CONFIG_USE_DEVICE_AEC
         boot_button_.OnDoubleClick([this]() {
             auto& app = Application::GetInstance();
@@ -687,6 +695,14 @@ private:
             PropertyList(), [this](const PropertyList& properties) {
                 EnterWifiConfigMode();
                 return true;
+            });
+        mcp_server.AddTool("self.speaker.test",
+            "Play a speaker test: a chime, tone steps from low to high, a sweep and "
+            "loudness steps, about 20 seconds. It starts once this conversation has ended "
+            "and the robot is idle, so tell the user it will play after you say goodbye, "
+            "and to listen for buzzing or rattling.",
+            PropertyList(), [this](const PropertyList& properties) {
+                return SpeakerTest::Start(GetAudioCodec());
             });
     }
 
